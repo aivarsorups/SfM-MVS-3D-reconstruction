@@ -24,7 +24,6 @@ public class ColmapPipeline {
     featureExtraction();
     featureMatching();
     mapping();
-    exportSparsePointCloud();
     undistortImages();
         patchMatchStereo();
         stereoFusion();
@@ -37,7 +36,7 @@ public class ColmapPipeline {
                 cfg.colmapPath,
                 "feature_extractor",
                 "--database_path", cfg.colmapDbPath.toString(),
-                "--image_path", cfg.superResolutionFramesDir.toString(),
+                "--image_path", cfg.filteredFramesDir.toString(),
                 "--ImageReader.camera_model", cfg.cameraModel,
                 "--ImageReader.single_camera", "1",
                 "--FeatureExtraction.use_gpu", cfg.useGpu ? "1" : "0",
@@ -49,8 +48,7 @@ public class ColmapPipeline {
     private void featureMatching() throws IOException, InterruptedException {
         List<String> cmd = List.of(
                 cfg.colmapPath,
-                //"sequential_matcher",
-                "exhaustive_matcher",
+                cfg.isSequential?"sequential_matcher":"exhaustive_matcher",
                 "--database_path", cfg.colmapDbPath.toString(),
                 "--FeatureMatching.use_gpu", cfg.useGpu ? "1" : "0"
         );
@@ -64,19 +62,8 @@ public class ColmapPipeline {
                 cfg.colmapPath,
                 "mapper",
                 "--database_path", cfg.colmapDbPath.toString(),
-                "--image_path", cfg.superResolutionFramesDir.toString(),
+                "--image_path", cfg.filteredFramesDir.toString(),
                 "--output_path", cfg.sparseDir.toString()
-        );
-        CommandRunner.run(cmd, new File("."));
-    }
-
-    private void exportSparsePointCloud() throws IOException, InterruptedException {
-        List<String> cmd = List.of(
-                cfg.colmapPath,
-                "model_converter",
-                "--input_path", cfg.sparseDir.resolve("0").toString(),
-                "--output_path", cfg.sparseDir.resolve("sparse.ply").toString(),
-                "--output_type", "PLY"
         );
         CommandRunner.run(cmd, new File("."));
     }
@@ -85,7 +72,7 @@ public class ColmapPipeline {
         List<String> cmd = List.of(
                 cfg.colmapPath,
                 "image_undistorter",
-                "--image_path", cfg.superResolutionFramesDir.toString(),
+                "--image_path", cfg.filteredFramesDir.toString(),
                 "--input_path", cfg.sparseDir.resolve("0").toString(),
                 "--output_path", cfg.denseDir.toString(),
                 "--output_type", "COLMAP"
@@ -133,15 +120,4 @@ public class ColmapPipeline {
         CommandRunner.run(cmd, new File("."));
     }
 
-//    private void textureMesh() throws IOException, InterruptedException {
-//        List<String> cmd = List.of(
-//                cfg.colmapPath,
-//                "mesh_texturer",
-//                "--workspace_path", cfg.denseDir.toString(),
-//                "--input_path", cfg.meshDir.resolve("meshed-poisson.ply").toString(),
-//                "--output_path", cfg.meshDir.resolve("textured").toString(),
-//                "--log_target", "stdout"
-//        );
-//        CommandRunner.run(cmd, new File("."));
-//    }
 }

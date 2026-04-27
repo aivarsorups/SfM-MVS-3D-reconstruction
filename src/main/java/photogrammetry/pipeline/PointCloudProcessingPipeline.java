@@ -1,6 +1,8 @@
 package photogrammetry.pipeline;
 
 
+import photogrammetry.InputType;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -12,30 +14,56 @@ import java.util.List;
 
 public class PointCloudProcessingPipeline {
 
-    private final Path pythonExe;
-    private final Path scriptsDir;
-    private final Path inputPointCloud;
-    private final Path outputDir;
+    private Path pythonExe;
+    private Path scriptsDir;
+    private Path inputPointCloud;
+    private Path outputDir;
 
-    public PointCloudProcessingPipeline(
-            Path pythonExe,
-            Path scriptsDir,
-            Path inputPointCloud,
-            Path outputDir
-    ) {
-        this.pythonExe = pythonExe;
-        this.scriptsDir = scriptsDir;
-        this.inputPointCloud = inputPointCloud;
-        this.outputDir = outputDir;
+
+    public void run(Path inputPointCloud, InputType inputType) {
+        try {
+            this.pythonExe = getPythonPath();
+            this.scriptsDir = Path.of("scripts");
+            this.inputPointCloud = inputPointCloud;
+            this.outputDir = Path.of("C:\\SVN\\Project\\output");
+            if (inputType != null) {
+                runFullPipeline();
+            } else {
+                runMesh();
+            }
+            // Или отдельно:
+            // pipeline.detectPlanes();
+            // pipeline.removeCeiling();
+            // pipeline.removeFloor();
+            // pipeline.rebuildFloor();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
     }
 
-    /**
-     * 1. Найти стены / пол / потолок.
-     *
-     * Выходы, например:
-     * - debug_detected_planes.ply
-     * - planes.json
-     */
+
+//    public PointCloudProcessingPipeline(
+//            Path pythonExe,
+//            Path scriptsDir,
+//            Path inputPointCloud,
+//            Path outputDir
+//    ) {
+//        this.pythonExe = pythonExe;
+//        this.scriptsDir = scriptsDir;
+//        this.inputPointCloud = inputPointCloud;
+//        this.outputDir = outputDir;
+//    }
+
+    public void runMesh() throws IOException, InterruptedException {
+        runPythonScript(
+                scriptsDir.resolve("voxel_sample.py"),
+                inputPointCloud,
+                outputDir
+        );
+    }
+
     public void detectPlanes() throws IOException, InterruptedException {
         runPythonScript(
                 scriptsDir.resolve("detect_planes.py"),
@@ -44,13 +72,6 @@ public class PointCloudProcessingPipeline {
         );
     }
 
-    /**
-     * 2. Убрать потолок из оригинального point cloud.
-     *
-     * Выходы, например:
-     * - ceiling_only.ply
-     * - room_without_ceiling.ply
-     */
     public void removeCeiling() throws IOException, InterruptedException {
         runPythonScript(
                 scriptsDir.resolve("remove_ceiling.py"),
@@ -59,13 +80,6 @@ public class PointCloudProcessingPipeline {
         );
     }
 
-    /**
-     * 3. Убрать старый пол из оригинального point cloud.
-     *
-     * Выходы, например:
-     * - old_floor_only.ply
-     * - room_without_floor.ply
-     */
     public void removeFloor() throws IOException, InterruptedException {
         runPythonScript(
                 scriptsDir.resolve("remove_floor.py"),
@@ -74,17 +88,6 @@ public class PointCloudProcessingPipeline {
         );
     }
 
-    /**
-     * 4. Перестроить пол:
-     * - взять old_floor
-     * - сделать grid points
-     * - сделать mesh
-     *
-     * Выходы, например:
-     * - floor_grid_points.ply
-     * - floor_grid_mesh.ply
-     * - floor_grid_mesh.obj
-     */
     public void rebuildFloor() throws IOException, InterruptedException {
         runPythonScript(
                 scriptsDir.resolve("rebuild_floor.py"),
@@ -93,13 +96,6 @@ public class PointCloudProcessingPipeline {
         );
     }
 
-    /**
-     * Полный pipeline:
-     * 1. Найти плоскости
-     * 2. Убрать потолок
-     * 3. Убрать пол
-     * 4. Перестроить пол
-     */
     public void runFullPipeline() throws IOException, InterruptedException {
         detectPlanes();
         removeCeiling();
@@ -178,16 +174,16 @@ public class PointCloudProcessingPipeline {
     public static void main(String[] args) {
         try {
             Path python = getPythonPath();
-            PointCloudProcessingPipeline pipeline =
-                    new PointCloudProcessingPipeline(
-                            python,
-                            Path.of("C:\\SVN\\Project\\scripts\\test"),
-                            Path.of("C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\room_v1t.ply"),
-                            Path.of("C:\\SVN\\Project\\output")
-                    );
+//            PointCloudProcessingPipeline pipeline =
+//                    new PointCloudProcessingPipeline(
+//                            python,
+//                            Path.of("C:\\SVN\\Project\\scripts\\test"),
+//                            Path.of("C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\room_v1t.ply"),
+//                            Path.of("C:\\SVN\\Project\\output")
+//                    );
 
             // Можно запускать всё:
-            pipeline.runFullPipeline();
+            //  pipeline.runFullPipeline();
 
             // Или отдельно:
             // pipeline.detectPlanes();
@@ -252,6 +248,7 @@ public class PointCloudProcessingPipeline {
                 "No working Python executable found. where python returned: " + lines
         );
     }
+
     private static boolean isWorkingPython(Path pythonPath) {
         try {
             ProcessBuilder pb = new ProcessBuilder(
