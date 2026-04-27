@@ -1,96 +1,156 @@
 package photogrammetry;
 
-import photogrammetry.colmap.ColmapPipeline;
+import nu.pattern.OpenCV;
 import photogrammetry.config.PipelineConfig;
-import photogrammetry.image.FrameQualityFilter;
-import photogrammetry.openmvs.OpenMVSPipeline;
-import photogrammetry.video.FFmpegFrameExtractor;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.Set;
 
 public class Main {
+    private static final Set<String> VIDEO_EXTENSIONS = Set.of(
+            "mp4", "mov"
+    );
 
-    private static final boolean RUN_EXTRACTION = false;
-    private static final boolean RUN_FILTERING = false;
-    private static final boolean RUN_COLMAP = true;
-    private static final boolean RUN_MVS = true;
+    public static void main(String[] args) throws IOException {
+        OpenCV.loadLocally();
+        //FrameQualityFilter.loadOpenCv("C:\\opencv\\build\\java\\x64\\opencv_java490.dll");
+        //Path videoPath = Path.of( "C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\test15.mp4");
+       // Path inputPath = Path.of("C:\\Users\\aivar\\OneDrive\\Dators\\RADIO"); //Path.of(args[0]);
+         Path inputPath = Path.of("C:\\SVN\\Project\\src\\main\\resources\\result\\openmvs_output.ply"); //Path.of(args[0]);
 
 
-    public static void main(String[] args) {
+
+       // Path inputPath = Path.of("C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\room_v1t.ply");
+
+        Path workspace = recreateWorkspace();
+
+//        if (args.length == 0) {
+//            System.err.println("Usage: java -jar app.jar <input_path>");
+//            System.exit(1);
+//        }
+
+        if (!Files.exists(inputPath)) {
+            System.err.println("Input path does not exist: " + inputPath);
+            System.exit(1);
+        }
+
         try {
-            FrameQualityFilter.loadOpenCv("C:\\opencv\\build\\java\\x64\\opencv_java490.dll");
+            InputType inputType = detectInputType(inputPath);
 
-            //Path videoPath = Path.of( "C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\test15.mp4");
-            Path videoPath = Path.of("C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\composition.mov");
-
-            Path workspace = Path.of("C:\\SVN\\Project\\src\\main\\resources\\reconstruction_workspace");
-
-            PipelineConfig cfg = PipelineConfig.createDefault(videoPath, workspace);
-
-            cfg.ffmpegPath = "C:\\SVN\\ffmpeg-master-latest-win64-gpl-shared\\bin\\ffmpeg.exe";
-            cfg.colmapPath = "C:\\Users\\aivar\\Downloads\\colmap-x64-windows-cuda\\COLMAP.bat";
-            cfg.openMvsBinDir = Path.of("C:\\vc17\\x64\\Release");
-
-            cfg.targetFps = 3.0;
-            cfg.blurThreshold = 10.0;
-            cfg.duplicateThreshold = 3.0;
-            cfg.maxImageSize = 2000;
-            cfg.cameraModel = "SIMPLE_RADIAL";
-            cfg.useGpu = true;
-
-            if (RUN_EXTRACTION) {
-                System.out.println("=== STEP 1: Extract frames ===");
-                FFmpegFrameExtractor extractor = new FFmpegFrameExtractor(cfg.ffmpegPath);
-                extractor.extractFrames(cfg.videoPath, cfg.rawFramesDir, cfg.targetFps);
-            }
-
-            if (RUN_FILTERING) {
-                System.out.println("=== STEP 2: Filter frames ===");
-                FrameQualityFilter filter = new FrameQualityFilter();
-                filter.filterFrames(
-                        cfg.rawFramesDir,
-                        cfg.filteredFramesDir,
-                        cfg.blurThreshold,
-                        cfg.duplicateThreshold
-                );
-            }
-
-            if (RUN_COLMAP) {
-                System.out.println("=== STEP 3: Run COLMAP pipeline ===");
-                ColmapPipeline colmapPipeline = new ColmapPipeline(cfg);
-                colmapPipeline.runAll();
-            }
-            System.out.println("=== DONE ===");
-            System.out.println("Filtered frames: " + cfg.filteredFramesDir);
-            System.out.println("Dense model: " + cfg.denseDir);
-            //System.out.println("Mesh: " + cfg.meshDir.resolve("meshed-poisson.ply"));
-            System.out.println("Textured mesh dir: " + cfg.meshDir.resolve("textured"));
-
-            if (RUN_MVS) {
-                OpenMVSPipeline openMVSPipeline = new OpenMVSPipeline(cfg);
-                openMVSPipeline.runAll();
-                System.out.println("=== DONE ===");
-                System.out.println("Base COLMAP mesh: " + cfg.meshDir.resolve("meshed-poisson.ply"));
-                System.out.println("Improved OpenMVS OBJ: " + cfg.openMvsDir.resolve("model_refined.obj"));
-                System.out.println("Improved textured mesh folder: " + cfg.openMvsDir);
-            }
-
-            List<String> cmd = List.of(
-                    "python",
-                    "C:\\SVN\\Project\\scripts\\poisson_reconstruct.py"
-            );
-
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.inheritIO();
-            Process p = pb.start();
-            int code = p.waitFor();
-
-            if (code != 0) {
-                throw new RuntimeException("PyMeshLab script failed, exit code: " + code);
+            PipelineConfig config = PipelineConfig.createDefault(inputPath, workspace, inputType);
+            System.out.println("Running pipeline");
+            Runner runner = new Runner();
+            runner.run(config);
+            if(inputType!=InputType.PLY){
+                copyResultFiles();
             }
         } catch (Exception e) {
+            System.err.println("Pipeline failed: " + e.getMessage());
             e.printStackTrace();
+            throw new IOException("Input path is not a folder: " + e);
         }
     }
+
+    private static Path recreateWorkspace() throws IOException {
+        Path workspace = Path.of("src/main/resources/reconstruction_workspace")
+                .toAbsolutePath()
+                .normalize();
+
+        if (Files.exists(workspace)) {
+            try (var paths = Files.walk(workspace)) {
+                paths
+                        .sorted(Comparator.reverseOrder()) // сначала файлы, потом папки
+                        .forEach(path -> {
+                            try {
+                                Files.delete(path);
+                            } catch (IOException e) {
+                                throw new RuntimeException("Failed to delete: " + path, e);
+                            }
+                        });
+            }
+        }
+
+        Files.createDirectories(workspace);
+
+        System.out.println("Workspace recreated: " + workspace);
+        return workspace;
+    }
+
+    private static void copyResultFiles() throws IOException {
+        Path resultDir = Path.of("src", "main", "resources", "result")
+                .toAbsolutePath()
+                .normalize();
+
+        Files.createDirectories(resultDir);
+
+        copyFile(
+                Path.of("src/main/resources/reconstruction_workspace/openmvs/scene.ply"),
+                resultDir.resolve("colmap_output.ply")
+        );
+        copyFile(
+                Path.of("src/main/resources/reconstruction_workspace/mesh/meshed-poisson.ply"),
+                resultDir.resolve("colmap_output_obj.ply")
+        );
+        copyFile(
+                Path.of("src/main/resources/reconstruction_workspace/openmvs/scene_dense.ply"),
+                resultDir.resolve("openmvs_output.ply")
+        );
+
+        copyFile(
+                Path.of("src/main/resources/reconstruction_workspace/openmvs/scene_poisson.obj"),
+                resultDir.resolve("openmvs.obj")
+        );
+    }
+
+    private static void copyFile(Path source, Path target) throws IOException {
+        source = source.toAbsolutePath().normalize();
+        target = target.toAbsolutePath().normalize();
+
+        if (!Files.exists(source)) {
+            System.err.println("File not found, skipping: " + source);
+            return;
+        }
+
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+
+        System.out.println("Copied: " + source + " -> " + target);
+    }
+
+    private static InputType detectInputType(Path path) {
+        if (Files.isDirectory(path)) {
+            return InputType.FOLDER;
+        }
+
+        if (!Files.isRegularFile(path)) {
+            throw new IllegalArgumentException("Input is not a file or folder: " + path);
+        }
+
+        String extension = getExtension(path);
+
+        if (VIDEO_EXTENSIONS.contains(extension)) {
+            return InputType.VIDEO;
+        }
+
+        if (extension.equals("ply")) {
+            return InputType.PLY;
+        }
+
+        throw new IllegalArgumentException("Unsupported input type: ." + extension);
+    }
+
+    private static String getExtension(Path path) {
+        String fileName = path.getFileName().toString();
+        int dotIndex = fileName.lastIndexOf('.');
+
+        if (dotIndex == -1 || dotIndex == fileName.length() - 1) {
+            return "";
+        }
+
+        return fileName.substring(dotIndex + 1).toLowerCase();
+    }
+
 }

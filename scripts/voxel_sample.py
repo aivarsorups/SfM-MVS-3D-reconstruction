@@ -1,7 +1,7 @@
 import open3d as o3d
 import open3d.core as o3c
 
-path = r"C:\SVN\Project\src\main\resources\reconstruction_workspace\openmvs\scene.ply"
+path = r"C:\SVN\Project\src\main\resources\result\openmvs_output.ply"
 
 pcd = o3d.io.read_point_cloud(path)
 pcd_ds = pcd.voxel_down_sample(voxel_size=0.003)

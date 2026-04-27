@@ -7,7 +7,7 @@ import open3d as o3d
 # Parameters
 # =========================
 
-INPUT_PATH = Path(r"C:\SVN\Project\src\main\resources\mag_test_video\room_v1.ply")
+INPUT_PATH = Path(r"C:\SVN\Project\src\main\resources\reconstruction_workspace\dense\fused.ply")
 
 VOXEL_SIZE = 0.003
 
