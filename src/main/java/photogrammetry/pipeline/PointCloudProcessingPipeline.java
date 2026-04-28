@@ -172,32 +172,6 @@ public class PointCloudProcessingPipeline {
         }
     }
 
-    public static void main(String[] args) {
-        try {
-            Path python = getPythonPath();
-//            PointCloudProcessingPipeline pipeline =
-//                    new PointCloudProcessingPipeline(
-//                            python,
-//                            Path.of("C:\\SVN\\Project\\scripts\\test"),
-//                            Path.of("C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\room_v1t.ply"),
-//                            Path.of("C:\\SVN\\Project\\output")
-//                    );
-
-            // Можно запускать всё:
-            //  pipeline.runFullPipeline();
-
-            // Или отдельно:
-            // pipeline.detectPlanes();
-            // pipeline.removeCeiling();
-            // pipeline.removeFloor();
-            // pipeline.rebuildFloor();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            System.exit(1);
-        }
-    }
-
     public static Path getPythonPath() throws IOException, InterruptedException {
         ProcessBuilder pb = new ProcessBuilder("cmd.exe", "/c", "where python");
         pb.redirectErrorStream(true);
