@@ -7,16 +7,12 @@ import photogrammetry.openmvs.OpenMVSPipeline;
 import photogrammetry.pipeline.PointCloudProcessingPipeline;
 import photogrammetry.video.FFmpegFrameExtractor;
 
+import java.nio.file.Path;
 import java.util.List;
 
 public class Runner {
-    public void run(PipelineConfig cfg) {
+    public void run(PipelineConfig cfg, Path resultDir) {
         try {
-
-            if (cfg.inputType == InputType.PLY) {
-                PointCloudProcessingPipeline pcpp = new PointCloudProcessingPipeline();
-                pcpp.run(cfg.filePath, InputType.PLY);
-            }
 
             if (cfg.inputType == InputType.VIDEO) {
                 System.out.println("=== STEP 1: Extract frames ===");
@@ -24,7 +20,7 @@ public class Runner {
                 extractor.extractFrames(cfg.filePath, cfg.rawFramesDir, cfg.targetFps);
             }
 
-            if (cfg.runFiltering && (cfg.inputType == InputType.VIDEO || cfg.inputType == InputType.FOLDER)) {
+            if (cfg.runFiltering && cfg.inputType != InputType.PLY) {
                 System.out.println("=== STEP 2: Filter frames ===");
                 FrameQualityFilter filter = new FrameQualityFilter();
                 filter.filterFrames(
@@ -39,7 +35,7 @@ public class Runner {
                 System.out.println("=== STEP 3: Run COLMAP pipeline ===");
                 ColmapPipeline colmapPipeline = new ColmapPipeline(cfg);
                 colmapPipeline.runAll();
-                System.out.println("=== DONE ===");
+                System.out.println("=== DONE COLMAP===");
             }
 
             if (cfg.runMvs && cfg.inputType != InputType.PLY) {
@@ -62,13 +58,11 @@ public class Runner {
                 if (code != 0) {
                     throw new RuntimeException("PyMeshLab script failed, exit code: " + code);
                 }
-
-                    PointCloudProcessingPipeline pcpp = new PointCloudProcessingPipeline();
-                    pcpp.run(cfg.filePath, null);
-
-
+                cfg.filePath = cfg.openMvsDir.resolve("scene_dense.ply").toAbsolutePath().normalize();
             }
 
+            PointCloudProcessingPipeline pcpp = new PointCloudProcessingPipeline();
+            pcpp.run(cfg.filePath, resultDir);
 
         } catch (Exception e) {
             e.printStackTrace();

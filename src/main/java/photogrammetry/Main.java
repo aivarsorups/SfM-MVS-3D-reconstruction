@@ -18,9 +18,9 @@ public class Main {
     public static void main(String[] args) throws IOException {
         OpenCV.loadLocally();
         //FrameQualityFilter.loadOpenCv("C:\\opencv\\build\\java\\x64\\opencv_java490.dll");
-        //Path videoPath = Path.of( "C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\test15.mp4");
-       // Path inputPath = Path.of("C:\\Users\\aivar\\OneDrive\\Dators\\RADIO"); //Path.of(args[0]);
-         Path inputPath = Path.of("C:\\SVN\\Project\\src\\main\\resources\\result\\openmvs_output.ply"); //Path.of(args[0]);
+       // Path inputPath = Path.of( "C:\\SVN\\Project\\src\\main\\resources\\mag_test_video\\dron.mov");
+        Path inputPath = Path.of("C:\\Users\\aivar\\OneDrive\\Dators\\drone_v2"); //Path.of(args[0]);
+         //Path inputPath = Path.of("C:\\Users\\aivar\\OneDrive\\Dators\\magistra_darbs_p\\baroka\\openmvs_output.ply"); //Path.of(args[0]);
 
 
 
@@ -43,10 +43,13 @@ public class Main {
 
             PipelineConfig config = PipelineConfig.createDefault(inputPath, workspace, inputType);
             System.out.println("Running pipeline");
+            Path resultDir = Path.of("src", "main", "resources", "result")
+                    .toAbsolutePath()
+                    .normalize();
             Runner runner = new Runner();
-            runner.run(config);
+            runner.run(config, resultDir);
             if(inputType!=InputType.PLY){
-                copyResultFiles();
+                copyResultFiles(resultDir);
             }
         } catch (Exception e) {
             System.err.println("Pipeline failed: " + e.getMessage());
@@ -80,10 +83,8 @@ public class Main {
         return workspace;
     }
 
-    private static void copyResultFiles() throws IOException {
-        Path resultDir = Path.of("src", "main", "resources", "result")
-                .toAbsolutePath()
-                .normalize();
+    private static void copyResultFiles(Path resultDir) throws IOException {
+
 
         Files.createDirectories(resultDir);
 

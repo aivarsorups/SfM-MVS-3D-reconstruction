@@ -20,17 +20,18 @@ public class PointCloudProcessingPipeline {
     private Path outputDir;
 
 
-    public void run(Path inputPointCloud, InputType inputType) {
+    public void run(Path inputPointCloud, Path resultDir) {
         try {
             this.pythonExe = getPythonPath();
             this.scriptsDir = Path.of("scripts");
             this.inputPointCloud = inputPointCloud;
-            this.outputDir = Path.of("C:\\SVN\\Project\\output");
-            if (inputType != null) {
-                runFullPipeline();
-            } else {
-                runMesh();
-            }
+            this.outputDir = resultDir;
+//            inputType = null;
+//            if (inputType != null) {
+//                runFullPipeline();
+//            } else {
+                runMesh(inputPointCloud);
+            //}
             // Или отдельно:
             // pipeline.detectPlanes();
             // pipeline.removeCeiling();
@@ -56,9 +57,9 @@ public class PointCloudProcessingPipeline {
 //        this.outputDir = outputDir;
 //    }
 
-    public void runMesh() throws IOException, InterruptedException {
+    public void runMesh(Path inputPointCloud) throws IOException, InterruptedException {
         runPythonScript(
-                scriptsDir.resolve("voxel_sample.py"),
+                scriptsDir.resolve("voxel_sample3.py"),
                 inputPointCloud,
                 outputDir
         );

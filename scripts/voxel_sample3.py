@@ -63,13 +63,8 @@ def main():
     if not INPUT_PATH.exists():
         raise FileNotFoundError(f"Input point cloud not found: {INPUT_PATH}")
 
-    output_mesh_path = OUTPUT.with_name(
-        f"{INPUT_PATH.stem}_alpha_mesh_normals.obj"
-    )
-
-    output_pcd_path = OUTPUT.with_name(
-        f"{INPUT_PATH.stem}_downsampled_with_normals.ply"
-    )
+    output_mesh_path = OUTPUT / f"{INPUT_PATH.stem}_alpha_mesh_normals.obj"
+    output_pcd_path = OUTPUT / f"{INPUT_PATH.stem}_downsampled_with_normals.ply"
 
     print("Loading point cloud:")
     print(INPUT_PATH)
